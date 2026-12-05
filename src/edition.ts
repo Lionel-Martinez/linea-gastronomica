@@ -44,5 +44,6 @@ export const EDITION_STAFF_ROUTES: string[] = [
   'staff-products',
   HAS_REMOTE_ORDERING ? 'staff-run' : '',
   HAS_ORDERS ? 'staff-settings' : '',
+  HAS_ORDERS ? 'staff-team' : '',
   HAS_QR_PAGE ? 'staff-qr' : ''
 ].filter(Boolean)
