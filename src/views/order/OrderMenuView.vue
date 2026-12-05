@@ -6,6 +6,7 @@ import BottomSheet from '../../components/ui/BottomSheet.vue'
 import ConfigMissing from '../../components/ui/ConfigMissing.vue'
 import QtyStepper from '../../components/ui/QtyStepper.vue'
 import PaymentInfo from '../../components/order/PaymentInfo.vue'
+import TrackCodeForm from '../../components/order/TrackCodeForm.vue'
 import { useCart } from '../../composables/useCart'
 import {
   createOrder,
@@ -441,6 +442,15 @@ onUnmounted(() => {
       <div class="h-[3px] bg-ink"></div>
       <div class="mt-[3px] h-px bg-ink"></div>
     </div>
+
+    <!-- ¿Ya pediste? Seguimiento con el código (retiro y delivery) -->
+    <section v-if="remote && isSupabaseConfigured" class="wrap pt-6" aria-labelledby="track-title" data-track-section>
+      <h2 id="track-title" class="font-display text-xl font-semibold leading-none">¿Ya hiciste tu pedido?</h2>
+      <p class="mb-3 mt-1.5 text-sm text-ink-soft">Escribí el código que recibiste y mirá en qué está.</p>
+      <div class="max-w-md">
+        <TrackCodeForm id="order-track-code" />
+      </div>
+    </section>
 
     <!-- Estados: sin configurar, cargando, error, mesa inválida -->
     <div v-if="!isSupabaseConfigured" class="wrap">
