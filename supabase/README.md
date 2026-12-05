@@ -106,4 +106,6 @@ La ubicación depende del celular: funciona con la pantalla encendida y la pági
 
 Privacidad: teléfono, dirección y referencia se borran solos pasado el plazo que elige el encargado (7, 15 o 30 días, 15 por defecto). Si el proyecto tiene la extensión `pg_cron` activada, se ejecuta una vez por día; si no, se ejecuta cada vez que entra un pedido a distancia.
 
+17. `update-17-equipo-google.sql` (después de la 16): **empleados con Google**. El encargado carga el Gmail y el rol en la pantalla «Equipo»; ver `docs/Acceso-con-Google.md` para activar Google en Supabase.
+
 Un proyecto nuevo solo necesita `schema.sql` (y `seed.sql` si se quiere el local de pruebas).

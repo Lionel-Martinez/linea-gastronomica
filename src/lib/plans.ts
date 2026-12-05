@@ -25,9 +25,9 @@ export const PLAN_SUMMARY: Record<Plan, string> = {
 export const PLAN_ROUTES: Record<Plan, string[]> = {
   menu: ['staff-qr'],
   menu_panel: ['staff-products', 'staff-qr'],
-  table: ['staff-orders', 'staff-products', 'staff-settings', 'staff-qr'],
-  orders: ['staff-orders', 'staff-run', 'staff-products', 'staff-settings'],
-  full: ['staff-orders', 'staff-run', 'staff-products', 'staff-settings', 'staff-qr']
+  table: ['staff-orders', 'staff-products', 'staff-settings', 'staff-team', 'staff-qr'],
+  orders: ['staff-orders', 'staff-run', 'staff-products', 'staff-settings', 'staff-team'],
+  full: ['staff-orders', 'staff-run', 'staff-products', 'staff-settings', 'staff-team', 'staff-qr']
 }
 
 /** Pantallas a las que entra esta persona: lo que permite su rol Y lo que incluye el plan. */

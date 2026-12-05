@@ -24,6 +24,7 @@ const links = computed(() =>
     { name: 'staff-run', label: 'Reparto', show: panel.delivery },
     { name: 'staff-products', label: 'Productos', show: true },
     { name: 'staff-settings', label: 'Ajustes', show: true },
+    { name: 'staff-team', label: 'Equipo', show: true },
     { name: 'staff-qr', label: 'Códigos QR', show: true }
   ].filter((link) => link.show && canOpen(panel.role, panel.plan, link.name))
 )
