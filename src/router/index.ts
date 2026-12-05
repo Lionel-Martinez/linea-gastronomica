@@ -58,6 +58,7 @@ if (HAS_BACKEND) {
 
   if (HAS_ORDERS) {
     children.push({ path: 'ajustes', name: 'staff-settings', component: () => import('../views/staff/SettingsView.vue') })
+    children.push({ path: 'equipo', name: 'staff-team', component: () => import('../views/staff/TeamView.vue') })
   }
 
   if (HAS_QR_PAGE) {

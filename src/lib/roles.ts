@@ -13,7 +13,7 @@ export const ROLE_LABEL: Record<Role, string> = {
 
 /** Pantallas del panel a las que entra cada rol (la primera es la de inicio). */
 export const ROLE_ROUTES: Record<Role, string[]> = {
-  manager: ['staff-orders', 'staff-run', 'staff-products', 'staff-settings', 'staff-qr'],
+  manager: ['staff-orders', 'staff-run', 'staff-products', 'staff-settings', 'staff-team', 'staff-qr'],
   counter: ['staff-orders', 'staff-run'],
   waiter: ['staff-orders'],
   kitchen: ['staff-orders'],

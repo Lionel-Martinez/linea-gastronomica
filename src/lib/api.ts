@@ -26,6 +26,13 @@ export function friendlyError(error: unknown): string {
   if (message.includes('image_too_big')) return 'La foto es demasiado pesada. Probá con una más chica.'
   if (message.toLowerCase().includes('row-level security') || message.includes('Unauthorized'))
     return 'No tenés permiso para subir fotos. Solo el encargado puede hacerlo.'
+  if (message.includes('not_invited') || message.includes('Database error saving new user') || message.includes('Error saving new user'))
+    return 'Esa cuenta de Google todavía no tiene acceso. Pedile al encargado que cargue tu email en «Equipo».'
+  if (message.includes('invalid_email')) return 'Escribí un email válido.'
+  if (message.includes('role_not_allowed')) return 'Ese rol no está disponible en el plan de este local.'
+  if (message.includes('already_staff')) return 'Ese email ya tiene acceso.'
+  if (message.includes('email_in_use')) return 'Ese email ya está cargado en otro local.'
+  if (message.includes('too_many_invites')) return 'Llegaste al máximo de invitaciones pendientes. Quitá alguna para cargar otra.'
   if (message.includes('plan_not_allowed'))
     return 'Tu plan no incluye esta acción. Consultá con LM Studio si querés ampliarlo.'
   if (message.includes('service_suspended'))
