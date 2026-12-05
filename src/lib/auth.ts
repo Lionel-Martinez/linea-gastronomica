@@ -55,6 +55,38 @@ export async function signIn(email: string, password: string) {
   }
 }
 
+/** Abre la pantalla de Google. Al volver, la pantalla de ingreso llama a finishGoogleLogin(). */
+export async function signInWithGoogle() {
+  const { error } = await db().auth.signInWithOAuth({
+    provider: 'google',
+    options: { redirectTo: `${window.location.origin}/staff/login`, queryParams: { prompt: 'select_account' } }
+  })
+  if (error) throw error
+}
+
+/**
+ * Al volver de Google: si la cuenta está invitada por un encargado se la da de alta como personal.
+ * Devuelve false si no hay sesión; lanza 'not_invited' (y cierra la sesión) si no tiene acceso.
+ */
+export async function finishGoogleLogin(): Promise<boolean> {
+  if (!supabase) return false
+  const { data } = await supabase.auth.getSession()
+  if (!data.session) return false
+
+  cache = null
+  const { error } = await supabase.rpc('claim_staff_access')
+  if (error) {
+    await signOut()
+    throw error
+  }
+
+  cache = null
+  if (await currentStaff()) return true
+
+  await signOut()
+  throw new Error('not_invited')
+}
+
 export async function signOut() {
   cache = null
   await supabase?.auth.signOut()
