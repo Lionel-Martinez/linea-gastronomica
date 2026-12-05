@@ -2,8 +2,9 @@
 import { onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import ConfigMissing from '../../components/ui/ConfigMissing.vue'
+import { HAS_ORDERS } from '../../edition'
 import { friendlyError } from '../../lib/api'
-import { signIn } from '../../lib/auth'
+import { finishGoogleLogin, signIn, signInWithGoogle } from '../../lib/auth'
 import { businessName } from '../../lib/format'
 import { isSupabaseConfigured } from '../../lib/supabase'
 
@@ -39,7 +40,46 @@ async function submit() {
   }
 }
 
+function goAfterLogin() {
+  const target = route.query.redirect
+  const redirect =
+    typeof target === 'string' && target.startsWith('/staff') && !target.startsWith('//') ? target : '/staff'
+  return router.replace(redirect)
+}
+
+async function google() {
+  if (busy.value) return
+  busy.value = true
+  error.value = ''
+  try {
+    await signInWithGoogle() // redirige a Google
+  } catch (e) {
+    error.value = friendlyError(e)
+    busy.value = false
+  }
+}
+
+// Al volver de Google (con código o con error en la dirección) se termina el ingreso.
+async function handleGoogleReturn() {
+  const raw = `${window.location.search}${window.location.hash}`
+  if (!/[?&#](code|access_token|error)=/.test(raw)) return
+
+  const params = new URLSearchParams(raw.replace(/^[?#]/, '').replace('#', '&'))
+  const problem = params.get('error_description') ?? params.get('error')
+  busy.value = true
+  try {
+    if (problem) throw new Error(problem)
+    if (await finishGoogleLogin()) await goAfterLogin()
+  } catch (e) {
+    error.value = friendlyError(e)
+  } finally {
+    window.history.replaceState({}, '', window.location.pathname)
+    busy.value = false
+  }
+}
+
 onMounted(() => {
+  void handleGoogleReturn()
   document.title = `Personal · ${businessName}`
 })
 </script>
@@ -91,6 +131,19 @@ onMounted(() => {
         <button type="submit" class="btn-solid w-full" :disabled="busy">
           {{ busy ? 'Ingresando…' : 'Ingresar' }}
         </button>
+
+        <div v-if="HAS_ORDERS" class="flex items-center gap-3 pt-2 text-sm text-ink-soft" aria-hidden="true">
+          <span class="h-px flex-1 bg-ink/20"></span>
+          <span>o</span>
+          <span class="h-px flex-1 bg-ink/20"></span>
+        </div>
+
+        <button v-if="HAS_ORDERS" type="button" class="btn-line w-full" :disabled="busy" data-google @click="google">
+          Continuar con Google
+        </button>
+        <p v-if="HAS_ORDERS" class="text-center text-xs text-ink-soft">
+          Empleados: entrá con el Gmail que cargó el encargado en «Equipo».
+        </p>
       </form>
     </div>
   </div>
