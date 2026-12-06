@@ -34,6 +34,8 @@ export function friendlyError(error: unknown): string {
     return 'La contraseña nueva tiene que ser distinta de la anterior.'
   if (message.toLowerCase().includes('weak') || message.toLowerCase().includes('at least'))
     return 'La contraseña es muy corta o muy simple. Usá al menos 8 caracteres.'
+  if (/signups? not allowed/i.test(message))
+    return 'Esa cuenta de Google todavía no tiene acceso. Pedile al encargado que cargue tu email en «Equipo».'
   if (message.includes('invalid_email')) return 'Escribí un email válido.'
   if (message.includes('role_not_allowed')) return 'Ese rol no está disponible en el plan de este local.'
   if (message.includes('already_staff')) return 'Ese email ya tiene acceso.'
