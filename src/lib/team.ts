@@ -3,7 +3,7 @@ import { db } from './supabase'
 // Equipo del local: lo maneja el encargado (las reglas las impone la base de datos).
 
 export type TeamMember = {
-  kind: 'staff' | 'invite'
+  kind: 'staff' | 'invite' | 'request'
   /** staff: id de usuario; invite: el email. */
   ref: string
   email: string
@@ -31,5 +31,15 @@ export async function setMemberRole(member: TeamMember, role: TeamRole) {
 
 export async function removeMember(member: TeamMember) {
   const { error } = await db().rpc('team_remove', { p_kind: member.kind, p_ref: member.ref })
+  if (error) throw error
+}
+
+export async function approveRequest(member: TeamMember, role: TeamRole) {
+  const { error } = await db().rpc('team_approve', { p_user: member.ref, p_role: role })
+  if (error) throw error
+}
+
+export async function rejectRequest(member: TeamMember) {
+  const { error } = await db().rpc('team_reject', { p_user: member.ref })
   if (error) throw error
 }

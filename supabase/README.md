@@ -108,4 +108,6 @@ Privacidad: teléfono, dirección y referencia se borran solos pasado el plazo q
 
 17. `update-17-equipo-google.sql` (después de la 16): **empleados con Google**. El encargado carga el Gmail y el rol en la pantalla «Equipo»; ver `docs/Acceso-con-Google.md` para activar Google en Supabase.
 
+18. `update-18-solicitudes-de-acceso.sql` (después de la 17): los empleados que entran con Google quedan como solicitud y el encargado los aprueba en «Equipo». Quita el bloqueo de cuentas nuevas de la 17.
+
 Un proyecto nuevo solo necesita `schema.sql` (y `seed.sql` si se quiere el local de pruebas).

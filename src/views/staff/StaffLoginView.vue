@@ -176,7 +176,7 @@ onMounted(() => {
           Continuar con Google
         </button>
         <p v-if="HAS_ORDERS" class="text-center text-xs text-ink-soft">
-          Empleados: entrá con el Gmail que cargó el encargado en «Equipo».
+          Empleados: entrá con tu cuenta de Google. La primera vez, el encargado te asigna un rol desde «Equipo».
         </p>
       </form>
     </div>
