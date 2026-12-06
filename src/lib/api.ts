@@ -28,6 +28,12 @@ export function friendlyError(error: unknown): string {
     return 'No tenés permiso para subir fotos. Solo el encargado puede hacerlo.'
   if (message.includes('not_invited') || message.includes('Database error saving new user') || message.includes('Error saving new user'))
     return 'Esa cuenta de Google todavía no tiene acceso. Pedile al encargado que cargue tu email en «Equipo».'
+  if (message.toLowerCase().includes('rate limit') || message.includes('over_email_send_rate_limit'))
+    return 'Se pidieron muchos correos seguidos. Esperá unos minutos e intentá de nuevo.'
+  if (message.toLowerCase().includes('same password') || message.includes('same_password'))
+    return 'La contraseña nueva tiene que ser distinta de la anterior.'
+  if (message.toLowerCase().includes('weak') || message.toLowerCase().includes('at least'))
+    return 'La contraseña es muy corta o muy simple. Usá al menos 8 caracteres.'
   if (message.includes('invalid_email')) return 'Escribí un email válido.'
   if (message.includes('role_not_allowed')) return 'Ese rol no está disponible en el plan de este local.'
   if (message.includes('already_staff')) return 'Ese email ya tiene acceso.'
