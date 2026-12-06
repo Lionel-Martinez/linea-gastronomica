@@ -14,6 +14,15 @@ export const missingVars = [
   !tenantSlug && 'VITE_TENANT'
 ].filter(Boolean) as string[]
 
+// Supabase borra el código/token de la dirección apenas lo lee, antes de que se muestre el login.
+// Se guarda acá, al cargar la página, para que el login pueda terminar el ingreso con Google.
+let landing = typeof window === 'undefined' ? '' : `${window.location.search}${window.location.hash}`
+export function takeLandingUrl(): string {
+  const value = landing
+  landing = ''
+  return value
+}
+
 export const isSupabaseConfigured = Boolean(url && key && tenantSlug)
 
 export const supabase: SupabaseClient | null =
