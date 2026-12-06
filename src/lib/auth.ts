@@ -74,10 +74,16 @@ export async function finishGoogleLogin(): Promise<boolean> {
   if (!data.session) return false
 
   cache = null
-  const { error } = await supabase.rpc('claim_staff_access')
+  const { data: claimed, error } = await supabase.rpc('claim_staff_access')
   if (error) {
     await signOut()
     throw error
+  }
+
+  // Primera vez sin invitación: queda como solicitud hasta que el encargado le asigne un rol.
+  if (claimed === 'pending') {
+    await signOut()
+    throw new Error('access_pending')
   }
 
   cache = null

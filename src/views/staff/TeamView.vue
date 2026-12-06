@@ -3,11 +3,13 @@ import { computed, onMounted, ref } from 'vue'
 import { Trash2, UserPlus } from '@lucide/vue'
 import { friendlyError } from '../../lib/api'
 import { sessionEmail } from '../../lib/auth'
-import { panel } from '../../lib/panel'
+import { panel, refreshPanel } from '../../lib/panel'
 import { ROLE_LABEL } from '../../lib/roles'
 import {
+  approveRequest,
   inviteMember,
   listTeam,
+  rejectRequest,
   removeMember,
   setMemberRole,
   type TeamMember,
@@ -50,6 +52,7 @@ async function run(action: () => Promise<void>, done = '') {
     await action()
     notice.value = done
     await load()
+    void refreshPanel()
   } catch (e) {
     error.value = friendlyError(e)
   } finally {
@@ -75,7 +78,19 @@ const remove = (member: TeamMember) => {
 }
 
 const managers = computed(() => members.value.filter((m) => m.role === 'manager'))
-const team = computed(() => members.value.filter((m) => m.role !== 'manager'))
+const team = computed(() => members.value.filter((m) => m.role !== 'manager' && m.kind !== 'request'))
+const requests = computed(() => members.value.filter((m) => m.kind === 'request'))
+
+// Rol elegido para cada solicitud (por defecto, mozo).
+const picked = ref<Record<string, TeamRole>>({})
+const pickedRole = (m: TeamMember): TeamRole => picked.value[m.ref] ?? 'waiter'
+
+const approve = (m: TeamMember) => run(() => approveRequest(m, pickedRole(m)), `${m.email} ya puede entrar al panel.`)
+
+const reject = (m: TeamMember) => {
+  if (!window.confirm(`¿Rechazar la solicitud de ${m.email}?`)) return
+  return run(() => rejectRequest(m), 'Solicitud rechazada.')
+}
 
 onMounted(async () => {
   document.title = 'Equipo'
@@ -88,9 +103,26 @@ onMounted(async () => {
   <main class="wrap max-w-3xl py-8" data-team>
     <h1 class="font-display text-3xl font-semibold">Equipo</h1>
     <p class="mt-2 text-ink-soft">
-      Cargá el email de Gmail de cada empleado y elegí su rol. Esa persona entra al panel con el botón
-      «Continuar con Google» (no necesita contraseña).
+      Los empleados entran con «Continuar con Google». La primera vez aparecen acá como solicitud: elegí su
+      rol y aprobalo. También podés cargar el Gmail de antemano para que entre directo.
     </p>
+
+    <section v-if="requests.length" class="mt-6 border-2 border-ink p-4" aria-labelledby="req-title" data-team-requests>
+      <h2 id="req-title" class="font-display text-xl font-semibold">Solicitudes de acceso ({{ requests.length }})</h2>
+      <p class="mt-1 text-sm text-ink-soft">Estas personas entraron con Google y esperan que les asignes un rol.</p>
+      <ul class="mt-3 divide-y divide-ink/15">
+        <li v-for="m in requests" :key="m.ref" class="flex flex-wrap items-center justify-between gap-3 py-3" data-team-request>
+          <span class="min-w-0 truncate">{{ m.email }}</span>
+          <span class="flex shrink-0 items-center gap-2">
+            <select class="field !w-auto !py-1.5 text-sm" :value="pickedRole(m)" :aria-label="`Rol para ${m.email}`" @change="picked[m.ref] = ($event.target as HTMLSelectElement).value as TeamRole">
+              <option v-for="r in roles" :key="r" :value="r">{{ ROLE_LABEL[r] }}</option>
+            </select>
+            <button type="button" class="btn-solid btn-small" :disabled="busy" @click="approve(m)">Aprobar</button>
+            <button type="button" class="btn-line btn-small" :disabled="busy" @click="reject(m)">Rechazar</button>
+          </span>
+        </li>
+      </ul>
+    </section>
 
     <form class="mt-6 grid gap-3 sm:grid-cols-[1fr_auto_auto] sm:items-end" @submit.prevent="add">
       <div>
