@@ -26,6 +26,12 @@ export function friendlyError(error: unknown): string {
   if (message.includes('image_too_big')) return 'La foto es demasiado pesada. Probá con una más chica.'
   if (message.toLowerCase().includes('row-level security') || message.includes('Unauthorized'))
     return 'No tenés permiso para subir fotos. Solo el encargado puede hacerlo.'
+  if (message.includes('access_pending'))
+    return 'Listo: le avisamos al encargado. Cuando te asigne un rol en «Equipo», volvé a entrar con Google.'
+  if (message.includes('too_many_requests'))
+    return 'Hay demasiadas solicitudes pendientes en este local. Avisale al encargado para que las revise.'
+  if (message.includes('unknown_tenant'))
+    return 'No se pudo identificar el local. Entrá desde la dirección web del local.'
   if (message.includes('not_invited') || message.includes('Database error saving new user') || message.includes('Error saving new user'))
     return 'Esa cuenta de Google todavía no tiene acceso. Pedile al encargado que cargue tu email en «Equipo».'
   if (message.toLowerCase().includes('rate limit') || message.includes('over_email_send_rate_limit'))
