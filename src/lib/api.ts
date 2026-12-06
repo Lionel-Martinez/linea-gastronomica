@@ -26,6 +26,10 @@ export function friendlyError(error: unknown): string {
   if (message.includes('image_too_big')) return 'La foto es demasiado pesada. Probá con una más chica.'
   if (message.toLowerCase().includes('row-level security') || message.includes('Unauthorized'))
     return 'No tenés permiso para subir fotos. Solo el encargado puede hacerlo.'
+  if (message.includes('no_google'))
+    return 'Esa cuenta no entró con Google. Usá el botón «Continuar con Google».'
+  if (message.includes('plan_not_supported'))
+    return 'El plan de este local no incluye empleados con acceso propio. Consultá con LM Studio.'
   if (message.includes('access_pending'))
     return 'Listo: le avisamos al encargado. Cuando te asigne un rol en «Equipo», volvé a entrar con Google.'
   if (message.includes('too_many_requests'))
