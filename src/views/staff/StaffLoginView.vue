@@ -3,6 +3,7 @@ import { onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import ConfigMissing from '../../components/ui/ConfigMissing.vue'
 import { HAS_ORDERS } from '../../edition'
+import { supabase, takeLandingUrl } from '../../lib/supabase'
 import { friendlyError } from '../../lib/api'
 import { finishGoogleLogin, requestPasswordReset, signIn, signInWithGoogle } from '../../lib/auth'
 import { businessName } from '../../lib/format'
@@ -81,13 +82,21 @@ async function google() {
   }
 }
 
-// Al volver de Google (con código o con error en la dirección) se termina el ingreso.
+// Al volver de Google se termina el ingreso: la dirección trae un código, un token o un error.
+// Si Supabase ya la limpió, se sigue por la sesión: una cuenta de Google con sesión que todavía no es personal.
 async function handleGoogleReturn() {
-  const raw = `${window.location.search}${window.location.hash}`
-  if (!/[?&#](code|access_token|error)=/.test(raw)) return
+  const raw = takeLandingUrl() || `${window.location.search}${window.location.hash}`
+  const fromGoogle = /[?&#](code|access_token|error)=/.test(raw)
 
   const params = new URLSearchParams(raw.replace(/^[?#]/, '').replace('#', '&'))
-  const problem = params.get('error_description') ?? params.get('error')
+  const problem = fromGoogle ? (params.get('error_description') ?? params.get('error')) : null
+
+  if (!fromGoogle) {
+    // Sin parámetros: solo seguimos si hay una sesión de Google pendiente de alta.
+    const user = (await supabase?.auth.getSession())?.data.session?.user
+    if (!user || user.app_metadata?.provider !== 'google') return
+  }
+
   busy.value = true
   try {
     if (problem) throw new Error(problem)
@@ -96,7 +105,6 @@ async function handleGoogleReturn() {
     error.value = friendlyError(e)
     // Si el mensaje no se reconoce, se muestra el detalle técnico para poder diagnosticarlo.
     const detail = (e as { message?: string } | null)?.message
-    // Si Google/Supabase devolvió un error, se agrega siempre el texto original para poder diagnosticarlo.
     if (problem && detail && !error.value.includes('Detalle')) error.value += ` (Detalle: ${detail})`
     if (detail && error.value.startsWith('Ocurrió un error inesperado')) {
       error.value = problem
