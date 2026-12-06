@@ -43,3 +43,27 @@ En el login, escribir el email y tocar «Olvidé mi contraseña». Llega un corr
 - Los redirect URLs de Supabase (`https://*.lm-studio.com.ar/**`) ya cubren este enlace.
 - El correo integrado de Supabase gratis manda muy pocos por hora. Para producción conviene configurar un SMTP propio (Authentication → SMTP Settings).
 - Los empleados no tienen contraseña: entran siempre con Google.
+
+## Diagnóstico: «todavía no tiene acceso» aunque cargué el mail
+Correr en Supabase → SQL Editor y mirar los resultados:
+
+```sql
+-- 1) ¿Sigue el bloqueo viejo? Debe dar 0 filas (si da una, falta correr update-18)
+select tgname from pg_trigger where tgname = 'auth_block_uninvited';
+
+-- 2) Invitaciones cargadas (el email debe ser EXACTAMENTE el de la cuenta de Google)
+select email, role, (select slug from tenants t where t.id = tenant_id) as local from staff_invites;
+
+-- 3) Últimas cuentas creadas: con qué email y proveedor entraron
+select u.email, u.raw_app_meta_data->>'provider' as proveedor,
+       (select string_agg(provider, ',') from auth.identities i where i.user_id = u.id) as identidades
+from auth.users u order by u.created_at desc limit 5;
+
+-- 4) Plan de cada local (para empleados debe ser table, orders o full)
+select t.slug, s.plan from tenants t left join settings s on s.tenant_id = t.id;
+
+-- 5) Solicitudes pendientes
+select email, (select slug from tenants t where t.id = tenant_id) as local from staff_requests;
+```
+
+Mensajes de la pantalla: «no tiene acceso» = cuenta bloqueada por el trigger viejo (falta update-18); «el plan de este local no incluye empleados» = el plan de la base no es table/orders/full; «no entró con Google» = se usó otra forma de ingreso.

@@ -5127,7 +5127,7 @@ begin
 
   -- Solo cuentas que entraron con Google (no una cuenta con contraseña).
   if not exists (select 1 from auth.identities where user_id = v_uid and provider = 'google') then
-    raise exception 'not_invited';
+    raise exception 'no_google';
   end if;
 
   select lower(email) into v_email from auth.users where id = v_uid;
@@ -5140,7 +5140,7 @@ begin
        where s.tenant_id = v_inv.tenant_id
          and ((s.plan in ('table', 'orders', 'full') and v_inv.role in ('counter', 'waiter', 'kitchen'))
            or (s.plan in ('orders', 'full') and v_inv.role = 'courier'))
-    ) then raise exception 'not_invited'; end if;
+    ) then raise exception 'plan_not_supported'; end if;
 
     insert into public.staff (user_id, tenant_id, role) values (v_uid, v_inv.tenant_id, v_inv.role);
     delete from public.staff_invites where email = v_email;
@@ -5154,7 +5154,7 @@ begin
 
   if not exists (
     select 1 from public.settings s where s.tenant_id = v_tenant and s.plan in ('table', 'orders', 'full')
-  ) then raise exception 'not_invited'; end if;
+  ) then raise exception 'plan_not_supported'; end if;
 
   if (select count(*) from public.staff_requests where tenant_id = v_tenant and user_id <> v_uid) >= 30
   then raise exception 'too_many_requests'; end if;
