@@ -90,6 +90,7 @@ onUnmounted(() => stopListening?.())
             exact-active-class="!text-ink after:absolute after:inset-x-0 after:-bottom-px after:h-0.5 after:bg-accent"
           >
             {{ link.label }}
+            <span v-if="link.name === 'staff-team' && panel.requests" class="ml-1.5 rounded-full bg-accent px-1.5 py-0.5 text-[11px] font-semibold text-paper" data-team-badge>{{ panel.requests }}</span>
           </RouterLink>
         </div>
       </nav>
