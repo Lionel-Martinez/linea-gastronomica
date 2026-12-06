@@ -93,6 +93,12 @@ export function friendlyError(error: unknown): string {
     return 'Hay un problema con el pedido. Revisalo e intentá de nuevo.'
   if (message.includes('Invalid login credentials'))
     return 'El email o la contraseña no son correctos.'
+  if (message.includes('claim_staff_access') || message.includes('PGRST202') || message.includes('Could not find the function'))
+    return 'Falta una actualización en Supabase: correr update-17-equipo-google.sql en el SQL Editor.'
+  if (message.toLowerCase().includes('provider is not enabled') || message.includes('Unsupported provider'))
+    return 'El ingreso con Google no está activado en Supabase (Authentication → Providers → Google).'
+  if (message.includes('redirect_uri_mismatch') || message.toLowerCase().includes('redirect url'))
+    return 'La dirección de este sitio no está permitida en Supabase (Authentication → URL Configuration → Redirect URLs).'
   if (message.includes('not_staff'))
     return 'Tu cuenta existe, pero no tiene permiso de personal.'
   if (message.includes('not_saved'))
