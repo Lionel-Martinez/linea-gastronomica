@@ -96,7 +96,11 @@ async function handleGoogleReturn() {
     error.value = friendlyError(e)
     // Si el mensaje no se reconoce, se muestra el detalle técnico para poder diagnosticarlo.
     const detail = (e as { message?: string } | null)?.message
-    if (detail && error.value.startsWith('Ocurrió un error inesperado')) error.value += ` (Detalle: ${detail})`
+    if (detail && error.value.startsWith('Ocurrió un error inesperado')) {
+      error.value = problem
+        ? `No se pudo ingresar con Google. Si esa cuenta no fue cargada en «Equipo», pedile al encargado que la agregue. (Detalle: ${detail})`
+        : `${error.value} (Detalle: ${detail})`
+    }
   } finally {
     window.history.replaceState({}, '', window.location.pathname)
     busy.value = false
