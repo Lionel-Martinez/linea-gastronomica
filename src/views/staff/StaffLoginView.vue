@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import ConfigMissing from '../../components/ui/ConfigMissing.vue'
 import { HAS_ORDERS } from '../../edition'
@@ -108,6 +108,16 @@ async function handleGoogleReturn() {
     busy.value = false
   }
 }
+
+// Si su rol no tiene pantallas en este sitio, el router lo manda de vuelta acá con este aviso.
+watch(
+  () => route.query.sin_acceso,
+  (value) => {
+    if (value)
+      error.value = 'Tu rol no tiene pantallas disponibles en este sitio. Pedile al encargado que te cambie el rol en «Equipo».'
+  },
+  { immediate: true }
+)
 
 onMounted(() => {
   void handleGoogleReturn()

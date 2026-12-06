@@ -4,6 +4,7 @@ import { Trash2, UserPlus } from '@lucide/vue'
 import { friendlyError } from '../../lib/api'
 import { sessionEmail } from '../../lib/auth'
 import { panel, refreshPanel } from '../../lib/panel'
+import { allowedRoutes } from '../../lib/plans'
 import { ROLE_LABEL } from '../../lib/roles'
 import {
   approveRequest,
@@ -27,11 +28,14 @@ const email = ref('')
 const role = ref<TeamRole>('waiter')
 
 // Los roles que ofrece cada plan (mismo criterio que la base de datos).
+// Solo se ofrecen roles que tengan alguna pantalla en este sitio (plan y edición).
 const roles = computed<TeamRole[]>(() =>
-  panel.delivery || panel.plan === 'orders' || panel.plan === 'full'
-    ? ['counter', 'waiter', 'kitchen', 'courier']
-    : ['counter', 'waiter', 'kitchen']
+  (['counter', 'waiter', 'kitchen', 'courier'] as TeamRole[]).filter((r) => allowedRoutes(r, panel.plan).length > 0)
 )
+
+// Si alguien ya tiene un rol que este sitio no ofrece, se sigue mostrando para poder cambiarlo.
+const rolesFor = (m: TeamMember): TeamRole[] =>
+  roles.value.includes(m.role as TeamRole) || !m.role ? roles.value : [...roles.value, m.role as TeamRole]
 
 async function load() {
   try {
@@ -157,7 +161,7 @@ onMounted(async () => {
           <span class="min-w-0 truncate">{{ m.email }}</span>
           <span class="flex shrink-0 items-center gap-2">
             <select class="field !w-auto !py-1.5 text-sm" :value="m.role" :aria-label="`Rol de ${m.email}`" @change="change(m, ($event.target as HTMLSelectElement).value)">
-              <option v-for="r in roles" :key="r" :value="r">{{ ROLE_LABEL[r] }}</option>
+              <option v-for="r in rolesFor(m)" :key="r" :value="r">{{ ROLE_LABEL[r] }}</option>
             </select>
             <button type="button" class="btn-line btn-small" :aria-label="`Quitar a ${m.email}`" @click="remove(m)">
               <Trash2 class="size-4" aria-hidden="true" />
@@ -174,7 +178,7 @@ onMounted(async () => {
           <span class="min-w-0 truncate">{{ m.email }}</span>
           <span class="flex shrink-0 items-center gap-2">
             <select class="field !w-auto !py-1.5 text-sm" :value="m.role" :aria-label="`Rol de ${m.email}`" @change="change(m, ($event.target as HTMLSelectElement).value)">
-              <option v-for="r in roles" :key="r" :value="r">{{ ROLE_LABEL[r] }}</option>
+              <option v-for="r in rolesFor(m)" :key="r" :value="r">{{ ROLE_LABEL[r] }}</option>
             </select>
             <button type="button" class="btn-line btn-small" :aria-label="`Cancelar invitación de ${m.email}`" @click="remove(m)">
               <Trash2 class="size-4" aria-hidden="true" />
