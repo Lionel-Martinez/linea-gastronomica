@@ -4,7 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import ConfigMissing from '../../components/ui/ConfigMissing.vue'
 import { HAS_ORDERS } from '../../edition'
 import { friendlyError } from '../../lib/api'
-import { finishGoogleLogin, signIn, signInWithGoogle } from '../../lib/auth'
+import { finishGoogleLogin, requestPasswordReset, signIn, signInWithGoogle } from '../../lib/auth'
 import { businessName } from '../../lib/format'
 import { isSupabaseConfigured } from '../../lib/supabase'
 
@@ -15,6 +15,7 @@ const email = ref('')
 const password = ref('')
 const busy = ref(false)
 const error = ref('')
+const notice = ref('')
 
 async function submit() {
   if (busy.value) return
@@ -33,6 +34,27 @@ async function submit() {
         : '/staff'
 
     await router.replace(redirect)
+  } catch (e) {
+    error.value = friendlyError(e)
+  } finally {
+    busy.value = false
+  }
+}
+
+async function forgot() {
+  if (busy.value) return
+  error.value = ''
+  notice.value = ''
+  const value = email.value.trim()
+  if (!value || !value.includes('@')) {
+    error.value = 'Escribí tu email arriba y volvé a tocar «Olvidé mi contraseña».'
+    document.getElementById('staff-email')?.focus()
+    return
+  }
+  busy.value = true
+  try {
+    await requestPasswordReset(value)
+    notice.value = 'Listo. Si ese email tiene una cuenta, te mandamos un enlace para elegir una contraseña nueva. Revisá también el correo no deseado.'
   } catch (e) {
     error.value = friendlyError(e)
   } finally {
@@ -127,9 +149,14 @@ onMounted(() => {
         </div>
 
         <p v-if="error" class="text-sm font-medium text-accent-deep" role="alert">{{ error }}</p>
+        <p v-if="notice" class="text-sm font-medium text-ink" role="status" data-reset-sent>{{ notice }}</p>
 
         <button type="submit" class="btn-solid w-full" :disabled="busy">
           {{ busy ? 'Ingresando…' : 'Ingresar' }}
+        </button>
+
+        <button type="button" class="text-sm text-ink-soft underline underline-offset-4" :disabled="busy" data-forgot @click="forgot">
+          Olvidé mi contraseña
         </button>
 
         <div v-if="HAS_ORDERS" class="flex items-center gap-3 pt-2 text-sm text-ink-soft" aria-hidden="true">
