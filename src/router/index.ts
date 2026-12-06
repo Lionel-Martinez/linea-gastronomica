@@ -67,6 +67,7 @@ if (HAS_BACKEND) {
 
   routes.push(
     { path: '/staff/login', name: 'staff-login', component: () => import('../views/staff/StaffLoginView.vue') },
+    { path: '/staff/restablecer', name: 'staff-reset', component: () => import('../views/staff/ResetPasswordView.vue') },
     {
       path: '/staff',
       component: () => import('../views/staff/StaffLayout.vue'),

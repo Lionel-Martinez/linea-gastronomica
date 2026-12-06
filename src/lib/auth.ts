@@ -87,6 +87,27 @@ export async function finishGoogleLogin(): Promise<boolean> {
   throw new Error('not_invited')
 }
 
+/** Manda el enlace para elegir una contraseña nueva (siempre responde igual, exista o no el email). */
+export async function requestPasswordReset(email: string) {
+  const { error } = await db().auth.resetPasswordForEmail(email, {
+    redirectTo: `${window.location.origin}/staff/restablecer`
+  })
+  if (error) throw error
+}
+
+/** true si se llegó desde un enlace de recuperación válido (hay sesión). */
+export async function hasRecoverySession(): Promise<boolean> {
+  if (!supabase) return false
+  const { data } = await supabase.auth.getSession()
+  return Boolean(data.session)
+}
+
+export async function updatePassword(password: string) {
+  const { error } = await db().auth.updateUser({ password })
+  if (error) throw error
+  cache = null
+}
+
 export async function signOut() {
   cache = null
   await supabase?.auth.signOut()

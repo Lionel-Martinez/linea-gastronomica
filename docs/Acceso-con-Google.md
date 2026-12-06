@@ -31,3 +31,12 @@
 | 2026-12-04 | Empleados solo con Google; encargado con email + contraseña |
 | 2026-12-04 | El encargado no puede crear otros encargados (solo LM Studio) |
 | 2026-12-04 | Sin registro abierto; clientes siguen sin cuenta |
+
+## Si el botón de Google no aparece
+El botón solo existe en las ediciones **Mesa, Delivery y Completo**. En Carta y Panel no hay empleados, así que no se muestra. Si estás en una de esas tres y no aparece, el sitio publicado es un build viejo: en Cloudflare, Deployments → Retry deployment (o un nuevo push) y recargá con Ctrl+F5.
+
+## Olvidé mi contraseña (encargado)
+En el login, escribir el email y tocar «Olvidé mi contraseña». Llega un correo con un enlace a `/staff/restablecer` para elegir una nueva (mínimo 8 caracteres).
+- Los redirect URLs de Supabase (`https://*.lm-studio.com.ar/**`) ya cubren este enlace.
+- El correo integrado de Supabase gratis manda muy pocos por hora. Para producción conviene configurar un SMTP propio (Authentication → SMTP Settings).
+- Los empleados no tienen contraseña: entran siempre con Google.
