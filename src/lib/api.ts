@@ -122,7 +122,13 @@ export function friendlyError(error: unknown): string {
   if (/fetch|network|load failed/i.test(message))
     return 'No hay conexión con el servidor. Revisá tu internet e intentá de nuevo. Si sigue igual, puede ser que el proyecto de Supabase esté pausado o mal configurado (avisá a soporte).'
 
-  return 'Ocurrió un error inesperado. Intentá de nuevo.'
+  if (message.includes('PGRST116') || message.includes('multiple (or no) rows'))
+    return 'Este local no está bien conectado a la base de datos: el nombre del local (VITE_TENANT) no coincide con el que se creó en Supabase. Avisá a soporte.'
+
+  // Sin causa conocida: se agrega el texto original (corto) para poder diagnosticarlo.
+  return message
+    ? `Ocurrió un error inesperado. Intentá de nuevo. (Detalle: ${message.slice(0, 140)})`
+    : 'Ocurrió un error inesperado. Intentá de nuevo.'
 }
 
 export function isProductUnavailable(error: unknown) {
