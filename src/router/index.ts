@@ -113,7 +113,11 @@ if (HAS_BACKEND) {
 
       if (!canOpen(role, panel.plan, name)) {
         const home = allowedRoutes(role, panel.plan)[0]
-        return home ? { name: home } : { name: 'staff-login' }
+        if (home) return { name: home }
+
+        // Su rol no tiene ninguna pantalla en este sitio: se cierra la sesión y se avisa en el login.
+        await (await import('../lib/auth')).signOut()
+        return { name: 'staff-login', query: { sin_acceso: '1' } }
       }
     }
 
