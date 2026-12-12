@@ -4,6 +4,7 @@ import { RouterLink, useRoute } from 'vue-router'
 import { ArrowLeft } from '@lucide/vue'
 import ConfigMissing from '../../components/ui/ConfigMissing.vue'
 import PaymentInfo from '../../components/order/PaymentInfo.vue'
+import PaymentNotice from '../../components/order/PaymentNotice.vue'
 import WhatsAppProof from '../../components/order/WhatsAppProof.vue'
 import { getOrder, loadSettings } from '../../lib/api'
 import { businessName, formatClock, formatPrice } from '../../lib/format'
@@ -228,6 +229,7 @@ onUnmounted(() => {
       <div v-if="order.status !== 'cancelled' && order.payment_method" class="pt-8">
         <template v-if="order.payment_method === 'transfer'">
           <PaymentInfo :settings="settings" />
+          <PaymentNotice :order-id="order.id" />
           <WhatsAppProof
             :number="settings?.whatsapp_number ?? ''"
             :table="order.table_number"

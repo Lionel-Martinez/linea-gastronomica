@@ -27,6 +27,8 @@ export interface Product {
   sort_order: number
 }
 
+export type PaymentStatus = 'unpaid' | 'notified' | 'paid'
+
 export type PaymentMethod = 'transfer' | 'card' | 'qr' | 'cash'
 
 export const PAYMENT_METHODS: PaymentMethod[] = ['transfer', 'card', 'qr', 'cash']
@@ -81,6 +83,8 @@ export interface Settings {
   stops_visibility: 'street' | 'zone'
   delivery_code_enabled: boolean
   max_active_per_table: number
+  /** Personas que entran en una mesa (cada mesa puede tener la suya). Es también el tope de pedidos activos. */
+  default_seats: number
   max_pending_per_phone: number
   max_orders_per_phone_hour: number
   max_remote_per_hour: number
@@ -144,6 +148,9 @@ export interface Order {
   /** Cómo se comprobó la entrega: con el código, confirmando el nombre, o sin exigencia ('' ). */
   delivered_check: '' | 'code' | 'name'
   payment_method: PaymentMethod | ''
+  /** Pago: sin avisar, el cliente avisó que transfirió, o el personal lo marcó pagado. */
+  payment_status: PaymentStatus
+  paid_at: string | null
   status: OrderStatus
   total: number
   created_at: string
@@ -219,3 +226,19 @@ export const ACTIVE_STATUSES: OrderStatus[] = ['pending', 'preparing', 'ready', 
 
 /** El código se muestra con un guion en el medio: K7M2-9QXA. */
 export const formatCode = (code: string) => `${code.slice(0, 4)}-${code.slice(4)}`
+
+export type TableZone = 'indoor' | 'outdoor'
+
+export const ZONE_LABEL: Record<TableZone, string> = { indoor: 'Adentro', outdoor: 'Afuera' }
+
+/** Ajustes propios de una mesa (si no tiene, es de adentro y entran las personas generales). */
+export interface TableConfig {
+  number: number
+  zone: TableZone
+  seats: number | null
+}
+
+export interface PaymentState {
+  payment_status: PaymentStatus
+  has_proof: boolean
+}

@@ -3,6 +3,7 @@ import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { Download, Printer, RefreshCw } from '@lucide/vue'
 import { HAS_TABLE_ORDERING } from '../../edition'
 import { businessName } from '../../lib/format'
+import { ZONE_LABEL, type TableZone } from '../../lib/types'
 import {
   DEFAULT_QR_STYLE,
   QR_PRESETS,
@@ -19,6 +20,7 @@ const STYLE_KEY = 'lg:qr-style'
 
 const baseUrl = ref(window.location.origin)
 const tableCount = ref(0)
+const zones = ref(new Map<number, TableZone>())
 const ordering = ref(HAS_TABLE_ORDERING)
 const error = ref('')
 
@@ -70,18 +72,21 @@ const codes = computed(() => {
   if (!/^https?:\/\//i.test(cleanBase.value)) return []
 
   const base = cleanBase.value
-  const make = (key: string, title: string, caption: string, url: string) => {
+  const make = (key: string, title: string, caption: string, url: string, zone: TableZone | '' = '') => {
     const svg = qrToSvg(url, effective.value)
-    return { key, title, caption, url, svg, image: svgToDataUrl(svg) }
+    return { key, title, caption, url, svg, image: svgToDataUrl(svg), zone }
   }
 
   // Primero el QR de la carta general (solo consulta) y después uno por mesa (para pedir).
-  return [
-    make('menu', 'Carta', 'Escaneá para ver la carta', `${base}/`),
-    ...Array.from({ length: ordering.value ? tableCount.value : 0 }, (_, index) =>
-      make(`t${index + 1}`, `Mesa ${index + 1}`, 'Escaneá para pedir', `${base}/mesa/${index + 1}`)
-    )
-  ]
+  // Las mesas van ordenadas: primero las de adentro y después las de afuera.
+  const tables = Array.from({ length: ordering.value ? tableCount.value : 0 }, (_, index) => {
+    const number = index + 1
+    return make(`t${number}`, `Mesa ${number}`, 'Escaneá para pedir', `${base}/mesa/${number}`, zones.value.get(number) ?? 'indoor')
+  })
+  const order = (zone: string) => (zone === 'outdoor' ? 1 : 0)
+  tables.sort((a, b) => order(a.zone) - order(b.zone))
+
+  return [make('menu', 'Carta', 'Escaneá para ver la carta', `${base}/`), ...tables]
 })
 
 function save(blob: Blob, name: string) {
@@ -113,10 +118,11 @@ async function reload() {
 
 async function loadTables() {
   try {
-    const { loadSettings } = await import('../../lib/api')
+    const { listTableConfig, loadSettings } = await import('../../lib/api')
     const settings = await loadSettings()
     tableCount.value = settings.table_count
     ordering.value = settings.ordering_enabled
+    zones.value = new Map((await listTableConfig()).map((row) => [row.number, row.zone]))
   } catch {
     error.value = 'No pudimos cargar la cantidad de mesas.'
   }
@@ -221,6 +227,7 @@ onMounted(() => {
         class="break-inside-avoid border border-ink p-3 text-center"
       >
         <p class="font-display text-2xl font-semibold leading-none">{{ code.title }}</p>
+        <p v-if="code.zone" class="mt-1 text-xs font-medium uppercase tracking-wide text-ink-soft" data-zone>{{ ZONE_LABEL[code.zone] }}</p>
         <img :src="code.image" :alt="`QR: ${code.title}`" :data-url="code.url" class="mx-auto mt-2 w-full max-w-44" />
         <p class="mt-1 text-xs text-ink-soft">{{ code.caption }}</p>
         <div class="mt-2 flex justify-center gap-1 print:hidden">

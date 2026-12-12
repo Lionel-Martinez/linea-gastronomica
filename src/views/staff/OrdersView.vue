@@ -2,13 +2,18 @@
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import { panel } from '../../lib/panel'
-import { canBlockPhones, canMove, canSeeContact } from '../../lib/roles'
-import { Ban, MapPin, MessageCircle, Phone, Volume2, VolumeX } from '@lucide/vue'
+import { canBlockPhones, canMarkPaid, canMove, canPrintComanda, canSeeContact } from '../../lib/roles'
+import { printComanda } from '../../lib/ticket'
+import { HAS_TABLE_ORDERING } from '../../edition'
+import { Ban, MapPin, MessageCircle, Phone, Printer, Volume2, VolumeX } from '@lucide/vue'
 import {
   blockPhone,
   friendlyError,
+  getPaymentProof,
   listOrders,
+  listTableConfig,
   setOrderEta,
+  setOrderPaid,
   setOrderStatus,
   subscribeOrders
 } from '../../lib/api'
@@ -27,7 +32,9 @@ import {
   STATUS_LABEL,
   type Order,
   type OrderItem,
-  type OrderStatus
+  type OrderStatus,
+  type TableZone,
+  ZONE_LABEL
 } from '../../lib/types'
 
 const orders = ref<Order[]>([])
@@ -68,10 +75,28 @@ const sections = computed(() => [
 
 const hasActive = computed(() => sections.value.some((section) => section.orders.length))
 
+// Zona de cada mesa (adentro / afuera). Solo se muestra si el local tiene mesas afuera.
+const zones = ref(new Map<number, TableZone>())
+const hasOutdoor = computed(() => [...zones.value.values()].includes('outdoor'))
+
+async function loadZones() {
+  if (!HAS_TABLE_ORDERING) return
+  try {
+    zones.value = new Map((await listTableConfig()).map((row) => [row.number, row.zone]))
+  } catch {
+    /* sin zonas se ve igual: solo el número de mesa */
+  }
+}
+
+const zoneOf = (order: Order): string =>
+  order.modality === 'dine_in' && hasOutdoor.value && order.table_number
+    ? ZONE_LABEL[zones.value.get(order.table_number) ?? 'indoor']
+    : ''
+
 /** "Mesa 4", "Retiro" o "Delivery". */
 const titleOf = (order: Order) =>
   order.modality === 'dine_in'
-    ? `Mesa ${order.table_number}`
+    ? `Mesa ${order.table_number}${zoneOf(order) ? ` · ${zoneOf(order)}` : ''}`
     : order.modality === 'pickup'
       ? 'Retiro'
       : MODALITY_LABEL.delivery
@@ -110,6 +135,49 @@ const canCancel = (order: Order) =>
 
 const seeContact = computed(() => canSeeContact(panel.role))
 const canBlock = computed(() => canBlockPhones(panel.role))
+const mayPrint = computed(() => canPrintComanda(panel.role))
+
+/** Etiqueta del estado de pago (solo si aporta: pagado, o transferencia pendiente). */
+function paymentTag(order: Order): { text: string; tone: 'ok' | 'wait' | 'warn' } | null {
+  if (order.payment_status === 'paid') return { text: 'Pagado', tone: 'ok' }
+  if (order.payment_status === 'notified') return { text: 'Avisó que transfirió: verificar', tone: 'wait' }
+  if (order.payment_method === 'transfer') return { text: 'Transferencia sin avisar', tone: 'warn' }
+  return null
+}
+
+const markPaid = async (order: Order, paid: boolean) => {
+  if (busyIds.value.includes(order.id)) return
+  busyIds.value.push(order.id)
+  try {
+    await setOrderPaid(order.id, paid)
+    error.value = ''
+  } catch (e) {
+    error.value = friendlyError(e)
+  } finally {
+    busyIds.value = busyIds.value.filter((id) => id !== order.id)
+    void refresh()
+  }
+}
+
+// Foto del comprobante de transferencia.
+const proof = ref<{ order: Order; image: string | null } | null>(null)
+async function showProof(order: Order) {
+  try {
+    proof.value = { order, image: await getPaymentProof(order.id) }
+  } catch (e) {
+    error.value = friendlyError(e)
+  }
+}
+
+function printAndMove(order: Order) {
+  printComanda(order, titleOf(order))
+}
+
+async function confirmAndPrint(order: Order) {
+  printAndMove(order)
+  await move(order, 'preparing')
+}
+
 const canRun = computed(() => panel.role === 'manager' || panel.role === 'counter')
 
 const sortedItems = (order: Order): OrderItem[] =>
@@ -148,6 +216,7 @@ async function refresh() {
 
     orders.value = data
     error.value = ''
+    if (!zones.value.size) void loadZones()
   } catch (e) {
     error.value = friendlyError(e)
   } finally {
@@ -490,6 +559,19 @@ onUnmounted(() => {
                 </span>
               </p>
 
+              <p
+                v-if="paymentTag(order)"
+                class="mt-2 inline-block border px-2 py-1 text-xs font-semibold uppercase tracking-wide"
+                :class="{
+                  'border-open text-open': paymentTag(order)!.tone === 'ok',
+                  'border-accent bg-accent text-white': paymentTag(order)!.tone === 'wait',
+                  'border-ink/40 text-ink-soft': paymentTag(order)!.tone === 'warn'
+                }"
+                data-payment-tag
+              >
+                {{ paymentTag(order)!.text }}
+              </p>
+
               <div v-if="isRemote(order)" class="mt-3">
                 <label :for="`eta-${order.id}`" class="mb-1 block text-xs text-ink-soft">
                   Hora estimada
@@ -527,6 +609,59 @@ onUnmounted(() => {
                 >
                   {{ order.status === 'ready' ? 'Armar el reparto' : 'Ir al reparto' }}
                 </RouterLink>
+
+                <button
+                  v-if="mayPrint && order.status === 'pending' && nextAction(order)"
+                  type="button"
+                  class="btn-line btn-small"
+                  :disabled="busyIds.includes(order.id)"
+                  data-confirm-print
+                  @click="confirmAndPrint(order)"
+                >
+                  <Printer class="size-4" aria-hidden="true" />
+                  Confirmar e imprimir
+                </button>
+
+                <button
+                  v-if="canMarkPaid(panel.role, order.modality) && order.payment_status !== 'paid'"
+                  type="button"
+                  class="btn-line btn-small"
+                  :disabled="busyIds.includes(order.id)"
+                  data-mark-paid
+                  @click="markPaid(order, true)"
+                >
+                  Marcar pagado
+                </button>
+                <button
+                  v-else-if="canMarkPaid(panel.role, order.modality) && order.payment_status === 'paid'"
+                  type="button"
+                  class="btn-line btn-small"
+                  :disabled="busyIds.includes(order.id)"
+                  @click="markPaid(order, false)"
+                >
+                  Quitar «pagado»
+                </button>
+
+                <button
+                  v-if="canMarkPaid(panel.role, order.modality) && order.payment_status === 'notified'"
+                  type="button"
+                  class="btn-line btn-small"
+                  data-show-proof
+                  @click="showProof(order)"
+                >
+                  Ver comprobante
+                </button>
+
+                <button
+                  v-if="mayPrint && order.status !== 'pending'"
+                  type="button"
+                  class="btn-line btn-small"
+                  data-print
+                  @click="printAndMove(order)"
+                >
+                  <Printer class="size-4" aria-hidden="true" />
+                  Imprimir comanda
+                </button>
 
                 <button
                   v-if="canCancel(order)"
@@ -567,5 +702,34 @@ onUnmounted(() => {
         </ul>
       </details>
     </template>
+
+    <div
+      v-if="proof"
+      class="fixed inset-0 z-50 flex items-center justify-center bg-ink/70 p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Comprobante de transferencia"
+      data-proof-dialog
+      @click.self="proof = null"
+    >
+      <div class="max-h-full w-full max-w-md overflow-auto bg-paper p-4">
+        <p class="font-display text-xl font-semibold">{{ titleOf(proof.order) }} · {{ formatPrice(proof.order.total) }}</p>
+        <img v-if="proof.image" :src="proof.image" alt="Foto del comprobante de transferencia" class="mt-3 w-full border border-ink" />
+        <p v-else class="mt-3 text-sm text-ink-soft">
+          El cliente avisó que transfirió pero no adjuntó foto. Verificalo en tu cuenta antes de marcar «pagado».
+        </p>
+        <div class="mt-4 flex gap-2">
+          <button
+            v-if="canMarkPaid(panel.role, proof.order.modality)"
+            type="button"
+            class="btn-solid btn-small"
+            @click="markPaid(proof.order, true); proof = null"
+          >
+            Marcar pagado
+          </button>
+          <button type="button" class="btn-line btn-small" @click="proof = null">Cerrar</button>
+        </div>
+      </div>
+    </div>
   </main>
 </template>

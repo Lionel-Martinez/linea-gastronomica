@@ -45,3 +45,32 @@ export async function prepareImage(file: File): Promise<{ blob: Blob; ext: 'webp
 
   throw new Error('image_too_big')
 }
+
+/** Foto de un comprobante: se achica y queda como JPG en texto (menos de ~300 KB) para mandarla al local. */
+export async function prepareProof(file: File): Promise<string> {
+  if (!file.type.startsWith('image/')) throw new Error('not_image')
+
+  let bitmap: ImageBitmap
+  try {
+    bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' })
+  } catch {
+    throw new Error('image_unreadable')
+  }
+
+  const scale = Math.min(1, 1100 / Math.max(bitmap.width, bitmap.height))
+  const canvas = document.createElement('canvas')
+  canvas.width = Math.max(1, Math.round(bitmap.width * scale))
+  canvas.height = Math.max(1, Math.round(bitmap.height * scale))
+  const ctx = canvas.getContext('2d')
+  if (!ctx) throw new Error('image_unreadable')
+  ctx.fillStyle = '#fff'
+  ctx.fillRect(0, 0, canvas.width, canvas.height)
+  ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
+  bitmap.close()
+
+  for (const quality of [0.7, 0.55, 0.4, 0.3]) {
+    const url = canvas.toDataURL('image/jpeg', quality)
+    if (url.length <= 380_000) return url
+  }
+  throw new Error('image_too_big')
+}

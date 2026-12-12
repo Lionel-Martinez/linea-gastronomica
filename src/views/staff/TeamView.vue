@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
-import { Trash2, UserPlus } from '@lucide/vue'
+import { Pencil, Trash2, UserPlus } from '@lucide/vue'
 import { friendlyError } from '../../lib/api'
 import { sessionEmail } from '../../lib/auth'
 import { panel, refreshPanel } from '../../lib/panel'
@@ -12,6 +12,7 @@ import {
   listTeam,
   rejectRequest,
   removeMember,
+  setMemberName,
   setMemberRole,
   type TeamMember,
   type TeamRole
@@ -25,6 +26,7 @@ const notice = ref('')
 const me = ref('')
 
 const email = ref('')
+const fullName = ref('')
 const role = ref<TeamRole>('waiter')
 
 // Los roles que ofrece cada plan (mismo criterio que la base de datos).
@@ -66,8 +68,9 @@ async function run(action: () => Promise<void>, done = '') {
 
 const add = () =>
   run(async () => {
-    await inviteMember(email.value.trim(), role.value)
+    await inviteMember(email.value.trim(), role.value, fullName.value.trim())
     email.value = ''
+    fullName.value = ''
   }, 'Listo. Esa persona ya puede entrar con «Continuar con Google» usando ese email.')
 
 const change = (member: TeamMember, value: string) => run(() => setMemberRole(member, value as TeamRole), 'Rol actualizado.')
@@ -89,7 +92,20 @@ const requests = computed(() => members.value.filter((m) => m.kind === 'request'
 const picked = ref<Record<string, TeamRole>>({})
 const pickedRole = (m: TeamMember): TeamRole => picked.value[m.ref] ?? 'waiter'
 
-const approve = (m: TeamMember) => run(() => approveRequest(m, pickedRole(m)), `${m.email} ya puede entrar al panel.`)
+// Nombre de cada solicitud: viene de la cuenta de Google y el encargado lo puede corregir.
+const names = ref<Record<string, string>>({})
+const pickedName = (m: TeamMember) => names.value[m.ref] ?? m.full_name
+
+const approve = (m: TeamMember) =>
+  run(() => approveRequest(m, pickedRole(m), pickedName(m).trim()), `${m.full_name || m.email} ya puede entrar al panel.`)
+
+const rename = (m: TeamMember) => {
+  const value = window.prompt(`Nombre de ${m.email}`, m.full_name)
+  if (value === null) return
+  return run(() => setMemberName(m, value.trim()), 'Nombre actualizado.')
+}
+
+const label = (m: TeamMember) => m.full_name || m.email
 
 const reject = (m: TeamMember) => {
   if (!window.confirm(`¿Rechazar la solicitud de ${m.email}?`)) return
@@ -116,7 +132,19 @@ onMounted(async () => {
       <p class="mt-1 text-sm text-ink-soft">Estas personas entraron con Google y esperan que les asignes un rol.</p>
       <ul class="mt-3 divide-y divide-ink/15">
         <li v-for="m in requests" :key="m.ref" class="flex flex-wrap items-center justify-between gap-3 py-3" data-team-request>
-          <span class="min-w-0 truncate">{{ m.email }}</span>
+          <span class="min-w-0 flex-1">
+            <input
+              class="field !py-1.5 text-sm"
+              type="text"
+              maxlength="60"
+              placeholder="Nombre"
+              :value="pickedName(m)"
+              :aria-label="`Nombre de ${m.email}`"
+              data-request-name
+              @input="names[m.ref] = ($event.target as HTMLInputElement).value"
+            />
+            <span class="mt-0.5 block truncate text-xs text-ink-soft">{{ m.email }}</span>
+          </span>
           <span class="flex shrink-0 items-center gap-2">
             <select class="field !w-auto !py-1.5 text-sm" :value="pickedRole(m)" :aria-label="`Rol para ${m.email}`" @change="picked[m.ref] = ($event.target as HTMLSelectElement).value as TeamRole">
               <option v-for="r in roles" :key="r" :value="r">{{ ROLE_LABEL[r] }}</option>
@@ -128,7 +156,11 @@ onMounted(async () => {
       </ul>
     </section>
 
-    <form class="mt-6 grid gap-3 sm:grid-cols-[1fr_auto_auto] sm:items-end" @submit.prevent="add">
+    <form class="mt-6 grid gap-3 sm:grid-cols-[1fr_1fr_auto_auto] sm:items-end" @submit.prevent="add">
+      <div>
+        <label for="team-name" class="mb-1.5 block text-sm font-medium">Nombre</label>
+        <input id="team-name" v-model="fullName" type="text" maxlength="60" class="field" placeholder="Valentina Ruiz" />
+      </div>
       <div>
         <label for="team-email" class="mb-1.5 block text-sm font-medium">Email de Google</label>
         <input id="team-email" v-model="email" type="email" required class="field" placeholder="mozo@gmail.com" />
@@ -154,12 +186,21 @@ onMounted(async () => {
       <h2 class="font-display mt-10 text-xl font-semibold">Con acceso</h2>
       <ul class="mt-3 divide-y divide-ink/15 border-y border-ink/15" data-team-list>
         <li v-for="m in managers" :key="m.ref" class="flex items-center justify-between gap-3 py-3">
-          <span class="min-w-0 truncate">{{ m.email }}<span v-if="m.email === me" class="text-ink-soft"> (vos)</span></span>
+          <span class="min-w-0">
+            <span class="block truncate font-medium">{{ m.full_name || m.email }}<span v-if="m.email === me" class="font-normal text-ink-soft"> (vos)</span></span>
+            <span v-if="m.full_name" class="block truncate text-xs text-ink-soft">{{ m.email }}</span>
+          </span>
           <span class="text-sm text-ink-soft">{{ ROLE_LABEL.manager }}</span>
         </li>
         <li v-for="m in team.filter((x) => x.kind === 'staff')" :key="m.ref" class="flex items-center justify-between gap-3 py-3" data-team-member>
-          <span class="min-w-0 truncate">{{ m.email }}</span>
+          <span class="min-w-0">
+            <span class="block truncate font-medium">{{ label(m) }}</span>
+            <span v-if="m.full_name" class="block truncate text-xs text-ink-soft">{{ m.email }}</span>
+          </span>
           <span class="flex shrink-0 items-center gap-2">
+            <button type="button" class="btn-line btn-small" :aria-label="`Cambiar el nombre de ${m.email}`" @click="rename(m)">
+              <Pencil class="size-4" aria-hidden="true" />
+            </button>
             <select class="field !w-auto !py-1.5 text-sm" :value="m.role" :aria-label="`Rol de ${m.email}`" @change="change(m, ($event.target as HTMLSelectElement).value)">
               <option v-for="r in rolesFor(m)" :key="r" :value="r">{{ ROLE_LABEL[r] }}</option>
             </select>
@@ -175,8 +216,14 @@ onMounted(async () => {
       <ul class="mt-3 divide-y divide-ink/15 border-y border-ink/15" data-team-invites>
         <li v-if="!team.some((x) => x.kind === 'invite')" class="py-3 text-ink-soft">No hay invitaciones pendientes.</li>
         <li v-for="m in team.filter((x) => x.kind === 'invite')" :key="m.ref" class="flex items-center justify-between gap-3 py-3">
-          <span class="min-w-0 truncate">{{ m.email }}</span>
+          <span class="min-w-0">
+            <span class="block truncate font-medium">{{ label(m) }}</span>
+            <span v-if="m.full_name" class="block truncate text-xs text-ink-soft">{{ m.email }}</span>
+          </span>
           <span class="flex shrink-0 items-center gap-2">
+            <button type="button" class="btn-line btn-small" :aria-label="`Cambiar el nombre de ${m.email}`" @click="rename(m)">
+              <Pencil class="size-4" aria-hidden="true" />
+            </button>
             <select class="field !w-auto !py-1.5 text-sm" :value="m.role" :aria-label="`Rol de ${m.email}`" @change="change(m, ($event.target as HTMLSelectElement).value)">
               <option v-for="r in rolesFor(m)" :key="r" :value="r">{{ ROLE_LABEL[r] }}</option>
             </select>

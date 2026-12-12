@@ -9,8 +9,10 @@ import type {
   OrderStatus,
   Product,
   PaymentMethod,
+  PaymentState,
   PublicOrder,
   Settings,
+  TableConfig,
   TableOrder,
   TrackedOrder
 } from './types'
@@ -62,7 +64,9 @@ export function friendlyError(error: unknown): string {
   if (message.includes('gate_denied') || message.includes('server_misconfigured') || message.includes('bad_origin'))
     return 'El pedido no se pudo enviar por un problema del local. Avisale al personal.'
   if (message.includes('table_limit'))
-    return 'Esta mesa ya tiene varios pedidos en curso. Esperá a que los entreguen o avisale al personal.'
+    return 'Esta mesa ya tiene un pedido en curso por cada persona. Esperá a que entreguen alguno o avisale al personal.'
+  if (message.includes('invalid_proof'))
+    return 'La foto del comprobante no se pudo usar. Probá con otra o avisá por WhatsApp.'
   if (message.includes('phone_hour_limit'))
     return 'Hiciste varios pedidos en poco tiempo. Probá de nuevo más tarde o comunicate con el local.'
   if (message.includes('local_hour_limit'))
@@ -488,6 +492,7 @@ export async function saveSettings(settings: Omit<Settings, 'plan'>) {
       stops_visibility: settings.stops_visibility,
       delivery_code_enabled: settings.delivery_code_enabled,
       max_active_per_table: settings.max_active_per_table,
+      default_seats: settings.default_seats,
       max_pending_per_phone: settings.max_pending_per_phone,
       max_orders_per_phone_hour: settings.max_orders_per_phone_hour,
       max_remote_per_hour: settings.max_remote_per_hour,
@@ -609,4 +614,58 @@ export function subscribeOrders(
   return () => {
     void client.removeChannel(channel)
   }
+}
+
+
+/* ---------- Mesas: zona y personas ---------- */
+
+export async function listTableConfig(): Promise<TableConfig[]> {
+  const { data, error } = await db().from('table_config').select('number, zone, seats').order('number')
+  if (error) throw error
+  return (data ?? []) as TableConfig[]
+}
+
+/** Guarda la zona y las personas de cada mesa. Solo se guardan las que se salen de lo general. */
+export async function saveTableConfig(rows: TableConfig[], tableCount: number) {
+  const keep = rows.filter((row) => row.number >= 1 && row.number <= tableCount && (row.zone !== 'indoor' || row.seats !== null))
+
+  if (keep.length) {
+    const { error } = await db().from('table_config').upsert(keep, { onConflict: 'tenant_id,number' })
+    if (error) throw error
+  }
+
+  const keepNumbers = new Set(keep.map((row) => row.number))
+  const { data: current, error: listError } = await db().from('table_config').select('number')
+  if (listError) throw listError
+
+  const drop = ((current ?? []) as { number: number }[]).map((row) => row.number).filter((n) => !keepNumbers.has(n))
+  if (drop.length) {
+    const { error } = await db().from('table_config').delete().in('number', drop)
+    if (error) throw error
+  }
+}
+
+/* ---------- Pagos: aviso de transferencia y marca de pagado ---------- */
+
+export async function getPaymentState(id: string): Promise<PaymentState | null> {
+  const { data, error } = await db().rpc('get_payment_state', { p_id: id })
+  if (error) throw error
+  return (data as PaymentState | null) ?? null
+}
+
+/** El cliente avisa que transfirió; la foto del comprobante es opcional. */
+export async function notifyPayment(id: string, proof: string | null = null) {
+  const { error } = await db().rpc('notify_payment', { p_id: id, p_proof: proof })
+  if (error) throw error
+}
+
+export async function setOrderPaid(id: string, paid: boolean) {
+  const { error } = await db().rpc('set_order_paid', { p_id: id, p_paid: paid })
+  if (error) throw error
+}
+
+export async function getPaymentProof(id: string): Promise<string | null> {
+  const { data, error } = await db().rpc('get_payment_proof', { p_id: id })
+  if (error) throw error
+  return (data as string | null) ?? null
 }

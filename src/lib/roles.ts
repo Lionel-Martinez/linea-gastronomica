@@ -53,3 +53,10 @@ export function canMove(
       return false
   }
 }
+
+/** Imprimir la comanda para la cocina. */
+export const canPrintComanda = (role: Role | null) => role === 'manager' || role === 'counter'
+
+/** Marcar un pedido como pagado: encargado, mostrador y mozo (el mozo, solo los de mesa). */
+export const canMarkPaid = (role: Role | null, modality: 'dine_in' | 'pickup' | 'delivery') =>
+  role === 'manager' || role === 'counter' || (role === 'waiter' && modality === 'dine_in')

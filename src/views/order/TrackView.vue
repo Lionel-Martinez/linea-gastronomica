@@ -5,6 +5,7 @@ import { ArrowLeft, Check, Copy, MapPin, MessageCircle } from '@lucide/vue'
 import ConfigMissing from '../../components/ui/ConfigMissing.vue'
 import DriverMap from '../../components/order/DriverMap.vue'
 import PaymentInfo from '../../components/order/PaymentInfo.vue'
+import PaymentNotice from '../../components/order/PaymentNotice.vue'
 import TrackCodeForm from '../../components/order/TrackCodeForm.vue'
 import WhatsAppProof from '../../components/order/WhatsAppProof.vue'
 import { getDeliveryCode, getOrderByCode, loadSettings } from '../../lib/api'
@@ -542,6 +543,7 @@ onUnmounted(() => {
       <div v-if="order.status !== 'cancelled' && order.payment_method" class="pt-8">
         <template v-if="order.payment_method === 'transfer'">
           <PaymentInfo :settings="settings" />
+          <PaymentNotice :order-id="order.id" />
           <WhatsAppProof
             :number="settings?.whatsapp_number ?? ''"
             :code="formatCode(order.tracking_code)"

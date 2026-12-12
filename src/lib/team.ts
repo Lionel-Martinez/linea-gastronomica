@@ -9,6 +9,8 @@ export type TeamMember = {
   email: string
   role: string
   created_at: string
+  /** Nombre de la persona (puede estar vacío). */
+  full_name: string
 }
 
 export type TeamRole = 'counter' | 'waiter' | 'kitchen' | 'courier'
@@ -19,8 +21,8 @@ export async function listTeam(): Promise<TeamMember[]> {
   return (data ?? []) as TeamMember[]
 }
 
-export async function inviteMember(email: string, role: TeamRole) {
-  const { error } = await db().rpc('team_invite', { p_email: email, p_role: role })
+export async function inviteMember(email: string, role: TeamRole, name = '') {
+  const { error } = await db().rpc('team_invite', { p_email: email, p_role: role, p_name: name })
   if (error) throw error
 }
 
@@ -34,12 +36,17 @@ export async function removeMember(member: TeamMember) {
   if (error) throw error
 }
 
-export async function approveRequest(member: TeamMember, role: TeamRole) {
-  const { error } = await db().rpc('team_approve', { p_user: member.ref, p_role: role })
+export async function approveRequest(member: TeamMember, role: TeamRole, name = '') {
+  const { error } = await db().rpc('team_approve', { p_user: member.ref, p_role: role, p_name: name })
   if (error) throw error
 }
 
 export async function rejectRequest(member: TeamMember) {
   const { error } = await db().rpc('team_reject', { p_user: member.ref })
+  if (error) throw error
+}
+
+export async function setMemberName(member: TeamMember, name: string) {
+  const { error } = await db().rpc('team_set_name', { p_kind: member.kind, p_ref: member.ref, p_name: name })
   if (error) throw error
 }

@@ -4,6 +4,7 @@ import { RouterLink } from 'vue-router'
 import { friendlyError, loadSettings, saveSettings } from '../../lib/api'
 import { businessName } from '../../lib/format'
 import BlockedPhones from '../../components/staff/BlockedPhones.vue'
+import TablesEditor from '../../components/staff/TablesEditor.vue'
 import ZonesEditor from '../../components/staff/ZonesEditor.vue'
 import { refreshPanel } from '../../lib/panel'
 import { effectivePlan, hasRemoteOrdering, hasTableOrdering, planMismatch, PLAN_LABEL, PLAN_SUMMARY } from '../../lib/plans'
@@ -23,6 +24,7 @@ const form = reactive({
   stops_visibility: 'street' as 'street' | 'zone',
   delivery_code_enabled: false,
   max_active_per_table: 3,
+  default_seats: 4,
   max_pending_per_phone: 5,
   max_orders_per_phone_hour: 3,
   max_remote_per_hour: 20,
@@ -74,7 +76,7 @@ async function submit() {
   }
 
   const limits = [
-    ['mesa', form.max_active_per_table, 20],
+    ['personas por mesa', form.default_seats, 30],
     ['pendientes por teléfono', form.max_pending_per_phone, 20],
     ['pedidos por teléfono por hora', form.max_orders_per_phone_hour, 20],
     ['pedidos del local por hora', form.max_remote_per_hour, 200]
@@ -104,6 +106,7 @@ async function submit() {
       stops_visibility: form.stops_visibility,
       delivery_code_enabled: form.delivery_code_enabled,
       max_active_per_table: Math.trunc(Number(form.max_active_per_table)),
+      default_seats: Math.trunc(Number(form.default_seats)),
       max_pending_per_phone: Math.trunc(Number(form.max_pending_per_phone)),
       max_orders_per_phone_hour: Math.trunc(Number(form.max_orders_per_phone_hour)),
       max_remote_per_hour: Math.trunc(Number(form.max_remote_per_hour)),
@@ -140,6 +143,7 @@ onMounted(async () => {
     const data = await loadSettings()
     Object.assign(form, data, { payment_methods: [...data.payment_methods] })
     applyEdition(data.plan)
+    savedTables.value = data.table_count
   } catch (e) {
     error.value = friendlyError(e)
   } finally {
@@ -187,10 +191,9 @@ onMounted(async () => {
           Cuando se alcanza un límite, el sistema rechaza el pedido nuevo y le pide al cliente que consulte con el local.
         </p>
         <div class="grid gap-3 sm:grid-cols-2">
-          <div v-if="hasTableOrdering(form.plan)">
-            <label for="s-lim-table" class="mb-1.5 block text-sm font-medium">Pedidos en curso por mesa</label>
-            <input id="s-lim-table" v-model.number="form.max_active_per_table" type="number" inputmode="numeric" min="1" max="20" class="field" />
-          </div>
+          <p v-if="hasTableOrdering(form.plan)" class="text-sm text-ink-soft sm:col-span-2" data-seats-limit>
+            Por mesa: cada mesa puede tener tantos pedidos en curso como personas entran (se define en «Mesas»).
+          </p>
           <template v-if="hasRemoteOrdering(form.plan) && (form.pickup_enabled || form.delivery_enabled)">
             <div>
               <label for="s-lim-pending" class="mb-1.5 block text-sm font-medium">Sin confirmar por teléfono</label>
@@ -288,6 +291,11 @@ onMounted(async () => {
       <div v-if="hasTableOrdering(form.plan)" class="border-t border-ink pt-5">
         <label for="s-tables" class="mb-1.5 block text-sm font-medium">Cantidad de mesas</label>
         <input id="s-tables" v-model.number="form.table_count" type="number" min="1" max="200" class="field" />
+        <label for="s-seats" class="mb-1.5 mt-4 block text-sm font-medium">Personas por mesa (general)</label>
+        <input id="s-seats" v-model.number="form.default_seats" type="number" inputmode="numeric" min="1" max="30" class="field" />
+        <p class="mt-1.5 text-sm text-ink-soft">
+          Es lo que vale para las mesas que no tienen su propia cantidad. También es el tope de pedidos en curso de cada mesa.
+        </p>
         <p class="mt-1.5 text-sm text-ink-soft">
           Los pedidos solo se aceptan para mesas de 1 a este número. Los QR de cada mesa están en
           <RouterLink :to="{ name: 'staff-qr' }" class="underline underline-offset-4">Códigos QR</RouterLink>.
@@ -353,6 +361,7 @@ onMounted(async () => {
     </form>
 
     <div v-if="!loading" class="mt-10 max-w-xl space-y-8">
+      <TablesEditor v-if="hasTableOrdering(form.plan)" :count="savedTables" :default-seats="Number(form.default_seats) || 4" />
       <ZonesEditor v-if="hasRemoteOrdering(form.plan) && form.delivery_enabled" />
       <BlockedPhones v-if="hasRemoteOrdering(form.plan) && (form.pickup_enabled || form.delivery_enabled)" />
     </div>
